@@ -11,7 +11,6 @@ export const botStateTable = sqliteTable("bot_state", {
   lastConnected: integer("last_connected"),
   pairingCode: text("pairing_code"),
   phoneNumber: text("phone_number"),
-  qrCode: text("qr_code"),
   status: text("status").notNull().default("disconnected"),
   updatedAt: integer("updated_at").notNull(),
 });

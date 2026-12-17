@@ -1,10 +1,8 @@
 import { Robot, SignOut } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { siBun, siSqlite } from "simple-icons";
 
 import { logoutFn } from "../lib/server-api";
 import { ThemeToggle } from "./theme-toggle";
-import { SimpleIcon } from "./ui/simple-icon";
 
 export const Header = () => (
   <header className="border-border bg-secondary shrink-0 border-b">
@@ -20,21 +18,13 @@ export const Header = () => (
           <span className="text-foreground text-[14px] font-semibold tracking-tight">
             kynos
           </span>
-          <span className="text-muted-foreground hidden font-mono text-[11px] sm:inline">
-            / console
+          <span className="text-muted-foreground border-l border-border pl-2 text-xs">
+            Operations
           </span>
         </div>
       </Link>
 
       <div className="flex items-center gap-2 text-xs">
-        <span className="border-border bg-background/60 text-muted-foreground hidden items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[10px] md:flex">
-          <SimpleIcon icon={siBun} className="h-3 w-3" />
-          bun 1.4
-        </span>
-        <span className="border-border bg-background/60 text-muted-foreground hidden items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[10px] md:flex">
-          <SimpleIcon icon={siSqlite} className="h-3 w-3" />
-          sqlite · wal
-        </span>
         <ThemeToggle />
         <button
           aria-label="Open command palette"

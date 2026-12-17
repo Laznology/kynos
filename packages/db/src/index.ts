@@ -102,13 +102,29 @@ export interface DatabaseSnapshot {
 const tableRows = (table: string): Array<Record<string, unknown>> =>
   sqlite.query(`SELECT * FROM ${table}`).all() as Array<Record<string, unknown>>;
 
+const normalizeStatus = (status: unknown, pairingCode?: unknown): BotStatus => {
+  switch (status) {
+    case "connected":
+    case "connecting":
+    case "reconnecting":
+    case "awaiting_phone":
+      return status;
+    case "pairing_ready":
+      return pairingCode ? "pairing_ready" : "awaiting_phone";
+    case "qr_ready":
+      return "awaiting_phone";
+    default:
+      return "disconnected";
+  }
+};
+
 export const exportDatabaseSnapshot = (): DatabaseSnapshot => {
-  initDatabase();
+  const state = getBotState();
   return {
     exportedAt: new Date().toISOString(),
     tables: {
       auditLogs: tableRows("audit_logs"),
-      botState: tableRows("bot_state"),
+      botState: [{ ...state, pairing_code: null, status: normalizeStatus(state.status) }],
       chatMemory: tableRows("chat_memory"),
       reminders: tableRows("reminders"),
       settings: tableRows("settings"),
@@ -243,11 +259,13 @@ export const importDatabaseSnapshot = (snapshot: unknown): void => {
     };
 
     insertRows("settings", settings, ["key", "value", "updated_at"]);
-    insertRows("bot_state", botState, [
+    const sanitizedState = botState.map(({ qr_code, pairing_code, ...row }) => ({
+      ...row,
+      status: normalizeStatus(row.status),
+    }));
+    insertRows("bot_state", sanitizedState, [
       "id",
       "status",
-      "qr_code",
-      "pairing_code",
       "phone_number",
       "last_connected",
       "updated_at",
@@ -318,7 +336,6 @@ export const initDatabase = (): void => {
     CREATE TABLE IF NOT EXISTS bot_state (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       status TEXT NOT NULL DEFAULT 'disconnected',
-      qr_code TEXT,
       pairing_code TEXT,
       phone_number TEXT,
       last_connected INTEGER,
@@ -398,7 +415,6 @@ export const initDatabase = (): void => {
         lastConnected: null,
         pairingCode: null,
         phoneNumber: null,
-        qrCode: null,
         status: "disconnected",
         updatedAt: Date.now(),
       })
@@ -568,18 +584,17 @@ export const getBotState = (): BotState => {
       last_connected: null,
       pairing_code: null,
       phone_number: null,
-      qr_code: null,
       status: "disconnected",
       updated_at: Date.now(),
     };
   }
+  const status = normalizeStatus(row.status, row.pairingCode);
   return {
     id: row.id,
     last_connected: row.lastConnected,
-    pairing_code: row.pairingCode,
+    pairing_code: status === "pairing_ready" ? row.pairingCode : null,
     phone_number: row.phoneNumber,
-    qr_code: row.qrCode,
-    status: (row.status as BotStatus) || "disconnected",
+    status,
     updated_at: row.updatedAt,
   };
 };
@@ -595,12 +610,14 @@ export const updateBotState = (
     updated_at: Date.now(),
   };
 
+  updated.status = normalizeStatus(updated.status, updated.pairing_code);
+  if (updated.status !== "pairing_ready") updated.pairing_code = null;
+
   db.update(schema.botStateTable)
     .set({
       lastConnected: updated.last_connected,
       pairingCode: updated.pairing_code,
       phoneNumber: updated.phone_number,
-      qrCode: updated.qr_code,
       status: updated.status,
       updatedAt: updated.updated_at,
     })

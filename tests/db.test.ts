@@ -112,16 +112,28 @@ describe("Database Repository (Drizzle ORM)", () => {
     expect(getSettings().tools_enabled).toEqual(allIds);
   });
 
-  it("should update and fetch bot state", () => {
-    updateBotState({ qr_code: "data:test_qr", status: "qr_ready" });
-    const state = getBotState();
-    expect(state.status).toBe("qr_ready");
-    expect(state.qr_code).toBe("data:test_qr");
+  it("clears pairing credentials when leaving pairing_ready", () => {
+    for (const status of ["connected", "connecting", "reconnecting", "disconnected", "awaiting_phone"] as const) {
+      updateBotState({ status: "pairing_ready", pairing_code: "live-code" });
+      expect(getBotState().pairing_code).toBe("live-code");
+      updateBotState({ status });
+      expect(getBotState()).toMatchObject({ status, pairing_code: null });
+      expect(updateBotState({ status: "pairing_ready" }).status).toBe("awaiting_phone");
+    }
+  });
 
-    updateBotState({ phone_number: "62811111", status: "connected" });
-    const connectedState = getBotState();
-    expect(connectedState.status).toBe("connected");
-    expect(connectedState.phone_number).toBe("62811111");
+  it("redacts live codes and imports legacy snapshots without restoring credentials", () => {
+    updateBotState({ status: "pairing_ready", pairing_code: "live-code", phone_number: "62811111" });
+    const snapshot = exportDatabaseSnapshot();
+    expect(JSON.stringify(snapshot)).not.toContain("live-code");
+    const row = snapshot.tables.botState[0]!;
+    expect(row).not.toHaveProperty("qr_code");
+    for (const status of ["qr_ready", "pairing_ready"]) {
+      Object.assign(row, { status, qr_code: "legacy-qr", pairing_code: "old-code" });
+      importDatabaseSnapshot(snapshot);
+      expect(getBotState()).toMatchObject({ status: "awaiting_phone", pairing_code: null, phone_number: "62811111" });
+      expect(getBotState()).not.toHaveProperty("qr_code");
+    }
   });
 
   it("should store, retrieve, update, and delete user facts", () => {

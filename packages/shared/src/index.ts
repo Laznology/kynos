@@ -2,12 +2,19 @@ export type BotStatus =
   | "disconnected"
   | "connecting"
   | "connected"
-  | "qr_ready";
+  | "awaiting_phone"
+  | "pairing_ready"
+  | "reconnecting";
+
+export const normalizePairingPhone = (phone: unknown): string | null => {
+  if (typeof phone !== "string") return null;
+  const digits = phone.trim().replace(/[ ()-]/g, "").replace(/^\+/, "");
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
+};
 
 export interface BotState {
   id: number;
   status: BotStatus;
-  qr_code: string | null;
   pairing_code: string | null;
   phone_number: string | null;
   last_connected: number | null;

@@ -1,5 +1,6 @@
-import { AVAILABLE_TOOLS } from "@kynos/shared";
+import { AVAILABLE_TOOLS, normalizePairingPhone } from "@kynos/shared";
 import type {
+  AIProvider,
   AppSettings,
   AuditLog,
   BotState,
@@ -11,7 +12,6 @@ import type {
 import {
   ArrowCounterClockwise,
   Bell,
-  CheckCircle,
   Clock,
   Code,
   Database,
@@ -22,14 +22,13 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Terminal,
-  TerminalWindow,
   Trash,
   UploadSimple,
   UsersThree,
   Wrench,
 } from "@phosphor-icons/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { siWhatsapp } from "simple-icons";
 
 import { AiRuntimeSection } from "../components/ai-runtime-section";
@@ -65,7 +64,7 @@ import { getDashboardDataFn } from "../lib/server-fn";
 const NAV_SECTIONS: { id: NavSection; keywords: string; label: string }[] = [
   {
     id: "gateway",
-    keywords: "pairing qr code session status whatsapp connection",
+    keywords: "phone pairing code session status whatsapp connection",
     label: "Gateway",
   },
   {
@@ -85,30 +84,14 @@ const NAV_SECTIONS: { id: NavSection; keywords: string; label: string }[] = [
   { id: "database", keywords: "database export import backup restore", label: "Database" },
 ];
 
-const getStatusVisual = (status: BotStatus) => {
-  if (status === "connected") {
-    return {
-      dot: "bg-emerald-400",
-      label: "connected",
-      variant: "success" as const,
-    };
-  }
-  if (status === "connecting") {
-    return {
-      dot: "bg-amber-400",
-      label: "connecting",
-      variant: "warning" as const,
-    };
-  }
-  if (status === "qr_ready") {
-    return { dot: "bg-primary", label: "qr ready", variant: "info" as const };
-  }
-  return {
-    dot: "bg-destructive",
-    label: "offline",
-    variant: "destructive" as const,
-  };
-};
+const connection = {
+  disconnected: { dot: "bg-destructive", label: "Offline", title: "Gateway disconnected", hint: "Start the bot process or restart the gateway to reconnect." },
+  connecting: { dot: "bg-warning", label: "Connecting", title: "Opening the connection", hint: "Wait while the bot connects to WhatsApp." },
+  awaiting_phone: { dot: "bg-warning", label: "Needs phone", title: "Link a WhatsApp account", hint: "Enter the WhatsApp number you want this gateway to use, including its country code." },
+  pairing_ready: { dot: "bg-primary", label: "Pairing", title: "Finish linking on your phone", hint: "In WhatsApp, open Linked devices, choose Link a device, then Link with phone number instead." },
+  connected: { dot: "bg-success", label: "Online", title: "WhatsApp is connected", hint: "The linked account is ready. Manage who the bot can respond to below." },
+  reconnecting: { dot: "bg-warning", label: "Reconnecting", title: "Restoring the session", hint: "The bot is reconnecting automatically. No new pairing code is needed yet." },
+} satisfies Record<BotStatus, { dot: string; label: string; title: string; hint: string }>;
 
 const COMMAND_REF = [
   {
@@ -126,105 +109,43 @@ const COMMAND_REF = [
   { name: "/status", desc: "Bot diagnostics, chat memory, runtime health." },
 ];
 
-const GatewaySection = ({
-  setSettings,
-  settings,
-  state,
-}: {
-  setSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
+const GatewaySection = ({ settings, setSettings, state, onPair, stale, busy }: {
   settings: AppSettings;
+  setSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
   state: BotState;
+  onPair: (phone: string) => Promise<void>;
+  stale: boolean;
+  busy: boolean;
 }) => {
-  let content: React.ReactNode = null;
-
-  if (state.status === "qr_ready" && state.qr_code) {
-    content = (
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="w-fit rounded-2xl border border-white/20 bg-white p-4 shadow-xl">
-          <img
-            alt="WhatsApp pairing QR code"
-            className="h-56 w-56 sm:h-64 sm:w-64"
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(
-              state.qr_code
-            )}`}
-          />
-        </div>
-        <div className="space-y-1">
-          <p className="text-foreground text-xs font-medium">
-            WhatsApp › Linked Devices › Link a Device
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Scan the QR code with your camera to authenticate the session.
-          </p>
-        </div>
-      </div>
-    );
-  } else if (state.status === "connected") {
-    content = (
-      <div className="flex flex-col items-center gap-4 py-8 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
-          <CheckCircle className="h-7 w-7" weight="fill" />
-        </span>
-        <div className="space-y-1.5">
-          <p className="text-foreground text-base font-semibold tracking-tight">
-            Gateway Online
-          </p>
-          <p className="text-muted-foreground max-w-md text-xs leading-relaxed">
-            Baileys socket is verified and stable. The daemon receives incoming
-            WhatsApp events and executes the AI pipeline.
-          </p>
-        </div>
-        {state.phone_number && (
-          <span className="border-border bg-secondary/60 text-foreground flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs">
-            <SimpleIcon
-              icon={siWhatsapp}
-              className="h-3.5 w-3.5 text-emerald-400"
-            />
-            +{state.phone_number}
-          </span>
-        )}
-      </div>
-    );
-  } else {
-    content = (
-      <div className="flex flex-col items-center gap-4 py-8 text-center">
-        <span className="bg-secondary text-muted-foreground flex h-12 w-12 items-center justify-center rounded-2xl">
-          <TerminalWindow className="h-6 w-6" />
-        </span>
-        <div className="space-y-1.5">
-          <p className="text-foreground text-sm font-medium">
-            Daemon Not Running
-          </p>
-          <p className="text-muted-foreground max-w-md text-xs">
-            Start the bot process in your terminal to open the WhatsApp
-            connection:
-          </p>
-        </div>
-        <code className="kbd text-xs">bun run dev:all</code>
-      </div>
-    );
-  }
-
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState("");
+  const visual = connection[state.status];
   return (
     <div className="space-y-5">
-      {/* Top Main Pairing Panel */}
-      <div className="border-border bg-card rounded-2xl border shadow-sm">
-        <div className="border-border flex items-center justify-between border-b px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <SimpleIcon
-              icon={siWhatsapp}
-              className="h-4 w-4 text-emerald-400"
-            />
-            <h2 className="text-foreground text-sm font-semibold tracking-tight">
-              WhatsApp Pairing
-            </h2>
-          </div>
-          <Badge variant="secondary">baileys v7</Badge>
+      <section className="connection-panel rounded-3xl border border-border bg-card p-6 sm:p-8" aria-labelledby="connection-heading">
+        <div className="flex items-center gap-3 text-sm font-semibold">
+          <SimpleIcon icon={siWhatsapp} className="size-6 text-[#25a964]" /> WhatsApp connection
         </div>
-        <div className="p-6">{content}</div>
-      </div>
-
-      {/* Balanced 2-Column Bento Grid */}
+        <div className="mt-6" role="status">
+          <h2 id="connection-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">{stale ? "Status unavailable" : visual.title}</h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">{stale ? "Check your dashboard connection. Status updates will retry automatically." : visual.hint}</p>
+          {!stale && state.status === "connected" && state.phone_number && <p className="mt-4 font-mono">{state.phone_number}</p>}
+          {!stale && state.status === "pairing_ready" && state.pairing_code && <div className="mt-5"><span className="block text-sm text-muted-foreground">Pairing code</span><strong className="select-all font-mono text-3xl tracking-widest sm:text-4xl">{state.pairing_code}</strong></div>}
+        </div>
+        {!stale && state.status === "awaiting_phone" && <form className="mt-5 max-w-xl space-y-2" onSubmit={async (event) => {
+          event.preventDefault();
+          setError("");
+          try { await onPair(phone); }
+          catch (cause) { setError(cause instanceof Error ? cause.message : "Could not request a pairing code."); }
+        }}>
+          <Label htmlFor="pair-phone">WhatsApp phone number</Label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input type="tel" id="pair-phone" autoComplete="tel" required disabled={busy} value={phone} onChange={event => { setPhone(event.target.value); setError(""); }} aria-describedby={error ? "pair-error" : undefined} />
+            <Button type="submit" disabled={busy}>{busy ? "Requesting…" : "Request pairing code"}</Button>
+          </div>
+          {error && <p className="text-sm text-foreground" role="alert" id="pair-error">{error}</p>}
+        </form>}
+      </section>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Left Column: Group Access */}
         <div className="border-border bg-card flex flex-col justify-between rounded-2xl border shadow-sm">
@@ -252,6 +173,7 @@ const GatewaySection = ({
                       .filter(Boolean),
                   }))
                 }
+                aria-label="Allowed group IDs, one per line"
                 placeholder={"12036xxxxx@g.us\n12036yyyyy@g.us"}
                 rows={4}
                 value={settings.allowed_groups.join("\n")}
@@ -290,6 +212,7 @@ const GatewaySection = ({
                       .filter(Boolean),
                   }))
                 }
+                aria-label="Allowed phone numbers, one per line"
                 placeholder={"6281234567890\n+62 812-3456-7890"}
                 rows={2}
                 value={settings.allowed_users.join("\n")}
@@ -513,6 +436,7 @@ const SkillsSection = ({
             </div>
             <div className="flex items-center gap-2">
               <Switch
+                aria-label={`Enable ${skill.name}`}
                 checked={skill.enabled}
                 onCheckedChange={() =>
                   handleToggleSkill(skill.name, skill.enabled)
@@ -577,6 +501,7 @@ const ToolsSection = ({
               </p>
             </div>
             <Switch
+              aria-label={`Enable ${tool.name}`}
               checked={isEnabled}
               onCheckedChange={() => onToggleTool(tool.id)}
             />
@@ -1103,6 +1028,29 @@ const DashboardPage = () => {
   const [isPending, startTransition] = useTransition();
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
+  const revision = useRef(0);
+  const writing = useRef(false);
+  const [pairBusy, setPairBusy] = useState(false);
+  const [stale, setStale] = useState(false);
+  const requestPair = async (phone: string) => {
+    if (writing.current) return;
+    const normalized = normalizePairingPhone(phone);
+    if (!normalized) throw new Error("Enter 8–15 digits, starting with the country code.");
+    writing.current = true;
+    revision.current++;
+    setPairBusy(true);
+    try {
+      const response = await fetch("/api/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pair_bot", payload: { phone: normalized } }) });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not request a pairing code.");
+      notify("Pairing code requested");
+      try {
+        const fresh = await fetchDashboardData();
+        setState(current => fresh.state.updated_at >= current.updated_at ? fresh.state : current);
+        setStale(false);
+      } catch { setStale(true); }
+    } finally { writing.current = false; setPairBusy(false); }
+  };
   const [collapsed, setCollapsed] = useState(false);
 
   const [showSkillForm, setShowSkillForm] = useState(false);
@@ -1130,18 +1078,24 @@ const DashboardPage = () => {
   }, [collapsed]);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      fetchDashboardData()
-        .then((fresh) => {
-          setState(fresh.state);
-          setLogs(fresh.logs);
-          setMemories(fresh.memories || []);
-          setReminders(fresh.reminders || []);
-          return fresh;
-        })
-        .catch(() => null);
+    let active = true;
+    let pending = false;
+    const timer = setInterval(async () => {
+      if (pending || writing.current) return;
+      pending = true;
+      const generation = revision.current;
+      try {
+        const fresh = await fetchDashboardData();
+        if (!active || generation !== revision.current) return;
+        setState(current => fresh.state.updated_at >= current.updated_at ? fresh.state : current);
+        setStale(false);
+        setLogs(fresh.logs);
+        setMemories(fresh.memories || []);
+        setReminders(fresh.reminders || []);
+      } catch { if (active && generation === revision.current) setStale(true); }
+      finally { pending = false; }
     }, 3000);
-    return () => clearInterval(timer);
+    return () => { active = false; clearInterval(timer); };
   }, []);
 
   const loadModels = useCallback(
@@ -1165,13 +1119,13 @@ const DashboardPage = () => {
   );
 
   useEffect(() => {
-    if (activeNav === "ai_runtime" && !isFetchingModels && !modelsFetchError) {
+    if (activeNav === "ai_runtime") {
       const timer = setTimeout(() => {
         void loadModels();
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [activeNav, isFetchingModels, modelsFetchError, loadModels]);
+  }, [activeNav, loadModels]);
 
   const notify = (msg: string) => {
     setFeedbackMsg(msg);
@@ -1193,6 +1147,9 @@ const DashboardPage = () => {
   };
 
   const handleRestartBot = () => {
+    if (writing.current) return;
+    writing.current = true;
+    revision.current++;
     startTransition(async () => {
       try {
         const res = await triggerBotRestartFn();
@@ -1201,7 +1158,7 @@ const DashboardPage = () => {
         notify(
           `Restart failed: ${error instanceof Error ? error.message : String(error)}`
         );
-      }
+      } finally { writing.current = false; }
     });
   };
 
@@ -1456,10 +1413,11 @@ const DashboardPage = () => {
     },
   ];
 
-  const visual = getStatusVisual(state.status);
+  const visual = stale ? { label: "Status unavailable", dot: "bg-warning" } : connection[state.status];
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden md:flex-row">
+      <a className="dashboard-skip" href="#dashboard-content">Skip to dashboard content</a>
       <SidebarNav
         activeNav={activeNav}
         collapsed={collapsed}
@@ -1476,7 +1434,7 @@ const DashboardPage = () => {
         toolsCount={settings.tools_enabled?.length || 0}
       />
 
-      <main className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto p-5 sm:p-6 lg:p-8">
+      <main id="dashboard-content" tabIndex={-1} className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b pb-5">
             <div className="flex items-center gap-3">
@@ -1485,19 +1443,19 @@ const DashboardPage = () => {
               </h1>
               <span className="border-border bg-secondary/60 text-foreground flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs">
                 <span
-                  className={`h-2 w-2 rounded-full ${visual.dot} ${state.status === "connecting" || state.status === "qr_ready" ? "animate-pulse" : ""}`}
+                  className={`h-2 w-2 rounded-full ${visual.dot}`}
                 />
                 {visual.label}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Button
-                disabled={isPending}
+                disabled={isPending || pairBusy}
                 onClick={handleRestartBot}
                 variant="outline"
               >
                 <ArrowCounterClockwise className="h-3.5 w-3.5" />
-                Reload
+                Restart bot
               </Button>
               <Button disabled={isPending} onClick={handleSaveSettings}>
                 <FloppyDisk className="h-3.5 w-3.5" />
@@ -1508,6 +1466,9 @@ const DashboardPage = () => {
 
           {activeNav === "gateway" && (
             <GatewaySection
+              busy={pairBusy || isPending}
+              onPair={requestPair}
+              stale={stale}
               setSettings={setSettings}
               settings={settings}
               state={state}
@@ -1585,7 +1546,7 @@ const DashboardPage = () => {
       <CommandPalette commands={paletteCommands} />
 
       {feedbackMsg && (
-        <div className="animate-fade-in border-border bg-card text-foreground fixed right-4 bottom-4 z-40 rounded-full border px-4 py-2 text-xs font-medium shadow-xl">
+        <div role="status" className="animate-fade-in border-border bg-card text-foreground fixed right-4 bottom-4 z-40 rounded-full border px-4 py-2 text-xs font-medium shadow-xl">
           {feedbackMsg}
         </div>
       )}

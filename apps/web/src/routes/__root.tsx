@@ -6,11 +6,11 @@ import { Header } from "../components/header";
 import appCss from "../styles.css?url";
 
 const RootDocument = ({ children }: { children: React.ReactNode }) => (
-  <html lang="en" className="dark h-full">
+  <html lang="en" data-type="software" className="dark h-full">
     <head>
       <HeadContent />
     </head>
-    <body className="bg-background text-foreground selection:bg-primary flex h-screen flex-col overflow-hidden antialiased selection:text-white">
+    <body className="bg-background text-foreground selection:bg-primary flex h-dvh flex-col overflow-hidden antialiased selection:text-white">
       <Header />
       <div className="flex min-h-0 flex-1 overflow-hidden">{children}</div>
       <Footer />
@@ -36,6 +36,8 @@ export const Route = createRootRoute({
     ],
     meta: [
       { charSet: "utf-8" },
+      { name: "page-type", content: "software" },
+      { name: "site-kind", content: "software" },
       { content: "width=device-width, initial-scale=1", name: "viewport" },
       {
         content: "Kynos console: WhatsApp agent runtime control panel",

@@ -141,7 +141,7 @@ export const SidebarNav = ({
     <>
       <nav
         aria-label="Dashboard sections"
-        className="border-border bg-secondary flex w-full flex-wrap items-center gap-1.5 border-b p-2 md:hidden"
+        className="border-border bg-card flex w-full shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b px-3 py-1 md:hidden"
       >
         {items.map((item) => {
           const isActive = activeNav === item.id;
@@ -152,6 +152,7 @@ export const SidebarNav = ({
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
+              aria-current={isActive ? "page" : undefined}
               key={item.id}
               onClick={() => onSelectNav(item.id)}
               type="button"
@@ -215,6 +216,8 @@ export const SidebarNav = ({
                   } ${collapsed ? "justify-center px-0" : ""}`}
                   key={item.id}
                   onClick={() => onSelectNav(item.id)}
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={item.label}
                   title={collapsed ? item.label : undefined}
                   type="button"
                 >

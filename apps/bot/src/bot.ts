@@ -1,15 +1,16 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import type { Boom } from "@hapi/boom";
 import {
   addAuditLog,
+  getBotState,
   getDueReminders,
   getSettings,
   markReminderSent,
   updateBotState,
 } from "@kynos/db";
-import type { AppSettings } from "@kynos/shared";
+import type { AppSettings, BotStatus } from "@kynos/shared";
 import {
   makeWASocket,
   DisconnectReason,
@@ -24,8 +25,6 @@ import type {
   WAMessage,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
-import qrcode from "qrcode-terminal";
-import { renderSVG } from "uqr";
 
 import { runKynosAgent } from "./agent";
 import { formatUserPrompt } from "./agent/prompt";
@@ -440,118 +439,126 @@ const runAgentReply = async (
 export class KynosWhatsAppBot {
   private sock: WASocket | null = null;
   private reminderCron?: { stop: () => void };
-  private isConnecting = false;
+  private generation = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  private phase: BotStatus = "disconnected";
+  private saves = Promise.resolve();
 
-  async start(): Promise<void> {
-    if (this.isConnecting) {
-      return;
-    }
-    this.isConnecting = true;
+  get status(): BotStatus {
+    return this.phase;
+  }
 
+  private transition(status: BotStatus, phone: string | null = null, code: string | null = null): void {
+    this.phase = status;
+    updateBotState({ status, phone_number: phone, pairing_code: code,
+      ...(status === "connected" ? { last_connected: Date.now() } : {}) });
+  }
+
+  private retire(): void {
+    ++this.generation;
+    clearTimeout(this.timer);
+    this.reminderCron?.stop();
+    this.reminderCron = undefined;
+    this.sock?.end(undefined);
+    this.sock = null;
+  }
+
+  start(): Promise<void> {
+    this.retire();
+    return this.connect();
+  }
+
+  requestPairing(phone: string): boolean {
+    if (this.phase !== "awaiting_phone" && this.phase !== "pairing_ready") return false;
+    this.retire();
+    void this.connect(phone);
+    return true;
+  }
+
+  private async connect(phone?: string): Promise<void> {
+    const generation = this.generation;
+    const current = () => generation === this.generation;
+    let pairPhone = phone;
+    const expire = () => {
+      if (!current()) return;
+      this.retire();
+      this.transition("awaiting_phone", pairPhone ?? null);
+    };
+    const retry = () => {
+      this.retire();
+      this.transition("reconnecting", pairPhone ?? null);
+      this.timer = setTimeout(() => void this.start(), 3000);
+    };
     try {
-      updateBotState({ status: "connecting" });
-      addAuditLog("info", "bot", "Initializing WhatsApp Baileys connection");
-
+      await this.saves;
       const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-      const { version } = await fetchLatestBaileysVersion();
-
-      this.sock = makeWASocket({
-        auth: state,
-        browser: ["Kynos Bot", "Chrome", "1.0.0"],
-        generateHighQualityLinkPreview: false,
-        logger,
-        printQRInTerminal: false,
-        version,
-      });
-
-      this.sock.ev.on("creds.update", saveCreds);
-
-      this.sock.ev.on(
-        "connection.update",
-        (update: Partial<ConnectionState>) => {
-          const { connection, lastDisconnect, qr } = update;
-
-          if (qr) {
-            try {
-              const svg = renderSVG(qr);
-              const qrDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-              updateBotState({
-                qr_code: qrDataUrl,
-                status: "qr_ready",
-              });
-              addAuditLog(
-                "info",
-                "bot",
-                "QR code generated for WhatsApp pairing"
-              );
-
-              // Print QR code directly to terminal
-              console.log("\nScan QR Code WhatsApp di bawah ini:\n");
-              qrcode.generate(qr, { small: true });
-              console.log("\nAtau buka Dashboard Web: http://localhost:3000\n");
-            } catch (error) {
-              logger.error({ error }, "Failed to generate QR vector SVG");
-            }
-          }
-
-          if (connection === "close") {
-            const statusCode = (lastDisconnect?.error as Boom)?.output
-              ?.statusCode;
-            const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-
-            updateBotState({
-              qr_code: null,
-              status: "disconnected",
-            });
-
-            addAuditLog(
-              "warn",
-              "bot",
-              `WhatsApp connection closed (code: ${statusCode}). Reconnecting: ${shouldReconnect}`
-            );
-
-            this.isConnecting = false;
-            if (shouldReconnect) {
-              setTimeout(() => this.start(), 3000);
-            }
-          } else if (connection === "open") {
-            this.isConnecting = false;
-            const userJid = this.sock?.user?.id || "";
-            const phoneNumber =
-              userJid.split(":")[0]?.replace("@s.whatsapp.net", "") || null;
-
-            updateBotState({
-              last_connected: Date.now(),
-              phone_number: phoneNumber,
-              qr_code: null,
-              status: "connected",
-            });
-
-            addAuditLog("info", "bot", "WhatsApp connected successfully", {
-              jid: userJid,
-              phoneNumber,
-            });
-          }
-        }
-      );
-
-      this.sock.ev.on("messages.upsert", async ({ messages, type }) => {
-        if (type !== "notify") {
+      if (!current()) return;
+      if (!state.creds.account && !pairPhone) {
+        const saved = getBotState();
+        pairPhone = saved.status === "pairing_ready" ? (saved.phone_number ?? undefined) : undefined;
+        if (!pairPhone) {
+          this.transition("awaiting_phone", saved.phone_number);
           return;
         }
-        const tasks = messages
-          .filter((msg) => msg.key && !msg.key.fromMe && msg.message)
-          .map((msg) => this.handleMessage(msg));
-        await Promise.all(tasks);
+      }
+      this.transition("connecting", pairPhone ?? null);
+      if (pairPhone) this.timer = setTimeout(expire, 30_000);
+      const { version } = await fetchLatestBaileysVersion();
+      if (!current()) return;
+      const sock = makeWASocket({ auth: state, browser: ["Kynos Bot", "Chrome", "1.0.0"],
+        generateHighQualityLinkPreview: false, logger, version });
+      this.sock = sock;
+      sock.ev.on("creds.update", () => {
+        if (current() && state.creds.account) {
+          this.saves = this.saves.then(saveCreds).catch(() => {
+            addAuditLog("error", "bot", "Could not save WhatsApp credentials");
+          });
+        }
       });
-
-      this.startReminderWorker();
-    } catch (error) {
-      this.isConnecting = false;
-      const msg = error instanceof Error ? error.message : String(error);
-      updateBotState({ status: "disconnected" });
-      addAuditLog("error", "bot", `Failed to start WhatsApp bot: ${msg}`);
-      setTimeout(() => this.start(), 5000);
+      let requested = false;
+      sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
+        if (!current()) return;
+        if (update.connection === "close") {
+          const reason = (update.lastDisconnect?.error as Boom)?.output?.statusCode;
+          if (reason === DisconnectReason.loggedOut) {
+            this.retire();
+            const retired = this.generation;
+            this.transition("disconnected");
+            this.saves = this.saves.then(() => rmSync(path.join(AUTH_DIR, "creds.json"), { force: true }));
+            await this.saves;
+            if (retired === this.generation) this.transition("awaiting_phone");
+          } else if (!state.creds.account) expire();
+          else retry();
+        } else if (update.connection === "open") {
+          clearTimeout(this.timer);
+          this.transition("connected", sock.user?.id.split(/[:@]/u)[0] || null);
+          this.startReminderWorker();
+        } else if (update.isNewLogin) {
+          clearTimeout(this.timer);
+          this.transition("connecting");
+        } else if (update.qr && pairPhone && !requested && !state.creds.account) {
+          requested = true;
+          try {
+            const code = await sock.requestPairingCode(pairPhone);
+            if (!current() || state.creds.account) return;
+            clearTimeout(this.timer);
+            this.transition("pairing_ready", pairPhone, code);
+            this.timer = setTimeout(expire, 60_000);
+          } catch {
+            expire();
+          }
+        }
+      });
+      sock.ev.on("messages.upsert", async ({ messages, type }) => {
+        if (!current() || type !== "notify") return;
+        await Promise.all(messages.filter((msg) => msg.key && !msg.key.fromMe && msg.message)
+          .map((msg) => this.handleMessage(msg)));
+      });
+    } catch {
+      if (!current()) return;
+      addAuditLog("error", "bot", "Failed to establish WhatsApp connection");
+      if (pairPhone) expire();
+      else retry();
     }
   }
 
@@ -793,13 +800,13 @@ export class KynosWhatsAppBot {
   }
 
   stop(): void {
-    this.reminderCron?.stop();
-    this.reminderCron = undefined;
-    if (this.sock) {
-      this.sock.end(undefined);
-      this.sock = null;
-    }
-    updateBotState({ qr_code: null, status: "disconnected" });
+    this.retire();
+    const saved = getBotState();
+    this.transition(
+      saved.status === "pairing_ready" ? "pairing_ready" : "disconnected",
+      saved.phone_number,
+      saved.pairing_code
+    );
     addAuditLog("info", "bot", "WhatsApp bot daemon stopped");
   }
 }

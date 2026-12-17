@@ -8,7 +8,6 @@ import {
   getAllReminders,
   getAllUserFacts,
   getAuditLogs,
-  getBotState,
   getSettings,
   getSkills,
   importDatabaseSnapshot,
@@ -21,11 +20,12 @@ import type { AppSettings, Reminder } from "@kynos/shared";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getSessionFromRequest } from "../lib/auth";
+import { botEndpoint, getLiveBotState } from "../lib/live-bot-state";
 
 export const Route = createFileRoute("/api/dashboard")({
   server: {
     handlers: {
-      GET: ({ request }) => {
+      GET: async ({ request }) => {
         if (!getSessionFromRequest(request)) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -43,9 +43,9 @@ export const Route = createFileRoute("/api/dashboard")({
           reminders: getAllReminders(100),
           settings: getSettings(),
           skills: getSkills(),
-          state: getBotState(),
+          state: await getLiveBotState(),
         };
-        return Response.json(payload);
+        return Response.json(payload, { headers: { "Cache-Control": "no-store" } });
       },
       POST: async ({ request }) => {
         if (!getSessionFromRequest(request)) {
@@ -139,20 +139,24 @@ export const Route = createFileRoute("/api/dashboard")({
             deleteReminder(id);
             return Response.json({ ok: true });
           }
-          if (body.action === "restart_bot") {
-            const restart = await fetch(
-              "http://localhost:3001/api/bot/restart",
-              {
+          if (body.action === "restart_bot" || body.action === "pair_bot") {
+            const pairing = body.action === "pair_bot";
+            const endpoint = botEndpoint();
+            try {
+              const response = await fetch(`${endpoint}/api/bot/${pairing ? "pair" : "restart"}`, {
                 method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: pairing ? JSON.stringify(body.payload ?? {}) : undefined,
+                signal: AbortSignal.timeout(15_000),
+              });
+              if (!response.ok) {
+                const result = await response.json();
+                return Response.json({ error: result.error || "Bot request failed" }, { status: response.status });
               }
-            );
-            if (!restart.ok) {
-              return Response.json(
-                { error: "Bot restart request failed" },
-                { status: 502 }
-              );
+              return Response.json(pairing ? { ok: true } : { ok: true, message: "Bot restarting..." });
+            } catch {
+              return Response.json({ error: "Bot service unavailable. Check the bot process and retry." }, { status: 503 });
             }
-            return Response.json({ message: "Bot restarting...", ok: true });
           }
           return Response.json({ error: "Unknown action" }, { status: 400 });
         } catch (error) {

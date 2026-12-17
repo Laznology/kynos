@@ -51,7 +51,9 @@ docker compose up -d --build
 
 Open `http://localhost:${WEB_PORT}`. If `WEB_PORT` is not set, open `http://localhost:3000`. Sign in with `ADMIN_PASSWORD`.
 
-The bot runs as a separate service. Scan the WhatsApp QR code in the dashboard or view the bot logs:
+Enter the bot's WhatsApp number with its country code in the dashboard and request a pairing code. On that phone, open WhatsApp’s Linked devices, choose Link a device, then Link with phone number instead. Enter the dashboard code. Do not share it.
+
+To inspect service logs:
 
 ```bash
 docker compose logs -f bot
