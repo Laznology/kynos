@@ -5,7 +5,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.04em] uppercase transition-colors",
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium tabular-nums transition-colors",
   {
     defaultVariants: {
       variant: "default",
@@ -13,12 +13,13 @@ export const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground border-transparent",
-        destructive: "border-destructive/30 bg-destructive/15 text-destructive",
-        info: "border-primary/30 bg-primary/15 text-primary",
+        destructive:
+          "bg-destructive/10 border-transparent text-[var(--danger-ink)]",
+        info: "bg-accent text-accent-foreground border-transparent",
         outline: "border-border text-foreground",
         secondary: "border-border bg-secondary text-secondary-foreground",
-        success: "border-emerald-500/30 bg-emerald-500/15 text-emerald-400",
-        warning: "border-amber-500/30 bg-amber-500/15 text-amber-400",
+        success: "bg-success/15 border-transparent text-[var(--success-ink)]",
+        warning: "bg-warning/20 border-transparent text-[var(--warning-ink)]",
       },
     },
   }

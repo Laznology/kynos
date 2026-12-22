@@ -6,7 +6,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 
 export const labelVariants = cva(
-  "text-[11px] leading-none font-medium text-zinc-400 peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+  "text-sm font-medium text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 );
 
 export const Label = ({

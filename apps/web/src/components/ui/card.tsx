@@ -6,13 +6,7 @@ export const Card = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      "border-border bg-card text-card-foreground rounded-xl border shadow-sm",
-      className
-    )}
-    {...props}
-  />
+  <div className={cn("console-panel", className)} {...props} />
 );
 
 export const CardHeader = ({

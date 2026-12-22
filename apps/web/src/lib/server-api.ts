@@ -89,7 +89,8 @@ export const saveSettingsFn = async ({
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
-  const json = (await res.json()) as { ok: boolean; settings: AppSettings };
+  const json = (await res.json()) as { ok?: boolean; settings?: AppSettings; error?: string };
+  if (!res.ok || !json.ok || !json.settings) throw new Error(json.error || "Could not save settings.");
   return json.settings;
 };
 

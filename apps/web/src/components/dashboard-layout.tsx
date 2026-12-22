@@ -41,7 +41,6 @@ export type NavSection =
 
 interface NavItem {
   badge?: string | number;
-  dot?: boolean;
   icon: ReactNode;
   id: NavSection;
   label: string;
@@ -60,7 +59,6 @@ const providerGlyph = (provider: string): ReactNode => {
 export const SidebarNav = ({
   activeNav,
   collapsed,
-  dotColor,
   logCount,
   memoryCount,
   model,
@@ -69,12 +67,10 @@ export const SidebarNav = ({
   provider,
   reminderCount,
   skillCount,
-  statusLabel,
   toolsCount,
 }: {
   activeNav: NavSection;
   collapsed: boolean;
-  dotColor: string;
   logCount: number;
   memoryCount?: number;
   model: string;
@@ -83,13 +79,10 @@ export const SidebarNav = ({
   provider: string;
   reminderCount?: number;
   skillCount: number;
-  statusLabel: string;
   toolsCount: number;
 }) => {
   const items: NavItem[] = [
     {
-      badge: statusLabel,
-      dot: true,
       icon: <ChatCircleText className="h-4 w-4" />,
       id: "gateway",
       label: "Gateway",
@@ -141,55 +134,45 @@ export const SidebarNav = ({
     <>
       <nav
         aria-label="Dashboard sections"
-        className="border-border bg-card flex w-full shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b px-3 py-1 md:hidden"
+        className="border-border bg-card flex shrink-0 items-center gap-3 border-b px-4 py-2 md:hidden"
       >
-        {items.map((item) => {
-          const isActive = activeNav === item.id;
-          return (
-            <button
-              className={`flex min-h-11 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-              aria-current={isActive ? "page" : undefined}
-              key={item.id}
-              onClick={() => onSelectNav(item.id)}
-              type="button"
-            >
-              <span className="[&_svg]:h-3.5 [&_svg]:w-3.5">{item.icon}</span>
-              {item.label}
-            </button>
-          );
-        })}
+        <label
+          htmlFor="dashboard-section"
+          className="text-muted-foreground text-sm"
+        >
+          Section
+        </label>
+        <select
+          id="dashboard-section"
+          className="border-input bg-muted text-foreground min-h-11 min-w-0 flex-1 rounded-xl border px-3 text-base"
+          value={activeNav}
+          onChange={(event) => {
+            const item = items.find(({ id }) => id === event.target.value);
+            if (item) onSelectNav(item.id);
+          }}
+        >
+          {items.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
       </nav>
 
       <aside
-        className={`border-border bg-card hidden shrink-0 flex-col justify-between border-r transition-[width] duration-150 ease-out md:flex ${
-          collapsed ? "w-16" : "w-64"
+        className={`border-border bg-card hidden shrink-0 flex-col border-e md:flex ${
+          collapsed ? "w-16" : "w-60"
         }`}
       >
-        <div className="flex-1 p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5">
           <div
-            className={`mb-3 flex items-center ${
-              collapsed ? "justify-center" : "justify-between px-1"
-            }`}
+            className={`mb-3 flex items-center ${collapsed ? "justify-center" : "justify-between px-1"}`}
           >
-            <div
-              className={`border-border bg-secondary/60 flex items-center gap-2 overflow-hidden rounded-full border ${
-                collapsed ? "h-8 w-8 justify-center p-0" : "px-3 py-1"
-              }`}
-              title={`${statusLabel} · WhatsApp gateway`}
-            >
-              <span className="relative flex h-2 w-2 shrink-0 items-center justify-center">
-                <span className={`h-2 w-2 rounded-full ${dotColor}`} />
+            {!collapsed && (
+              <span className="text-muted-foreground text-sm font-semibold">
+                Workspace
               </span>
-              {!collapsed && (
-                <span className="text-foreground truncate font-mono text-[11px] font-medium">
-                  {statusLabel}
-                </span>
-              )}
-            </div>
+            )}
             <button
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               className="text-muted-foreground hover:bg-secondary hover:text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors"
@@ -204,49 +187,50 @@ export const SidebarNav = ({
             </button>
           </div>
 
-          <nav className="space-y-1">
+          <nav aria-label="Workspace" className="space-y-1">
             {items.map((item) => {
               const isActive = activeNav === item.id;
               return (
-                <button
-                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs font-medium transition-all ${
-                    isActive
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  } ${collapsed ? "justify-center px-0" : ""}`}
-                  key={item.id}
-                  onClick={() => onSelectNav(item.id)}
-                  aria-current={isActive ? "page" : undefined}
-                  aria-label={item.label}
-                  title={collapsed ? item.label : undefined}
-                  type="button"
-                >
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors [&_svg]:h-4 [&_svg]:w-4 ${
-                      isActive
-                        ? "text-primary-foreground"
-                        : "bg-secondary text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  >
-                    {item.icon}
-                  </span>
-                  {!collapsed && (
-                    <>
-                      <span className="truncate">{item.label}</span>
-                      {item.badge !== undefined && item.badge !== "" && (
-                        <span
-                          className={`ml-auto max-w-[80px] shrink-0 truncate rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                            isActive
-                              ? "bg-white/20 text-white"
-                              : "border-border bg-secondary/80 text-muted-foreground border"
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
+                <div key={item.id}>
+                  {(item.id === "memory" || item.id === "audit") && (
+                    <div
+                      className="text-muted-foreground mt-5 mb-2 border-t px-3 pt-3 text-xs font-medium"
+                      aria-hidden={collapsed || undefined}
+                    >
+                      {!collapsed &&
+                        (item.id === "memory" ? "Activity" : "Administration")}
+                    </div>
                   )}
-                </button>
+                  <button
+                    className={`group rounded-control relative flex min-h-10 w-full items-center gap-3 border px-3 py-2 text-start text-sm font-medium transition-colors ${
+                      isActive
+                        ? "border-accent-foreground/15 bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground border-transparent"
+                    } ${collapsed ? "justify-center px-0" : ""}`}
+                    onClick={() => onSelectNav(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={item.label}
+                    title={collapsed ? item.label : undefined}
+                    type="button"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex size-5 shrink-0 items-center justify-center [&_svg]:size-[18px]"
+                    >
+                      {item.icon}
+                    </span>
+                    {!collapsed && (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        {item.badge !== undefined && item.badge !== "" && (
+                          <span className="ms-auto max-w-14 shrink-0 truncate text-xs tabular-nums">
+                            {item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                </div>
               );
             })}
           </nav>
@@ -396,13 +380,13 @@ export const AuditSection = ({ logs }: { logs: AuditLog[] }) => {
   );
 
   return (
-    <div className="border-border bg-card rounded-2xl border shadow-sm">
+    <div className="console-panel">
       {/* Header bar */}
       <div className="border-border flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <ArrowCounterClockwise className="text-muted-foreground h-4 w-4" />
-            <h2 className="text-foreground text-sm font-semibold tracking-tight">
+            <h2 className="text-foreground text-base font-semibold">
               Audit & Trace Logs
             </h2>
             <Badge variant="secondary">{logs.length} traces</Badge>

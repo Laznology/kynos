@@ -139,7 +139,10 @@ export const CommandPalette = ({
           />
         </div>
 
-        <div className="max-h-[46vh] overflow-y-auto p-2" ref={listRef}>
+        <div
+          className="max-h-[46vh] overflow-y-auto overscroll-contain p-2"
+          ref={listRef}
+        >
           {filtered.length === 0 && (
             <p className="text-muted-foreground px-3 py-8 text-center text-xs">
               No matching commands.

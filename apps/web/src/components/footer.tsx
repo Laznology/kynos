@@ -1,7 +1,7 @@
 export const Footer = () => (
-  <footer className="border-border bg-secondary shrink-0 border-t px-4 py-2.5">
-    <div className="text-muted-foreground flex min-h-5 items-center justify-between gap-3 text-[11px]">
-      <span className="text-foreground font-medium">kynos</span>
+  <footer className="border-border bg-card shrink-0 border-t px-4 py-1.5 sm:px-7">
+    <div className="text-muted-foreground flex min-h-5 items-center justify-between gap-3 text-xs">
+      <span className="font-medium">Kynos</span>
       <span className="truncate">WhatsApp agent runtime</span>
     </div>
   </footer>

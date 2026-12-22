@@ -1,74 +1,20 @@
-# Meta Design System (DESIGN.md)
+# Kynos Operations Design System
 
-Meta hardware commerce (Quest, Ray-Ban Meta AI) & interface canvas design system.
+A Meta-inspired console for running a WhatsApp agent. Keep the canvas neutral, reserve cobalt for the primary action, and use status colors only for live state.
 
-## 1. Color Palette
+## Color and surfaces
 
-### Brand & Accent
+- Cobalt `#0064e0` marks primary actions; `#0457cb` is the hover tone. Use the accent surface and contrasting accent ink for selected navigation and links.
+- Light mode uses a `#f3f5f7` canvas and white panels. Dark mode uses a `#101418` canvas and `#191e24` panels. Use the semantic tokens in `apps/web/src/styles.css`, not local hex values.
+- Keep panel borders quiet and input borders distinct. Use the blue focus ring for keyboard interaction. Pair every colored status dot with a readable label.
 
-- **Cobalt Primary**: `#0064e0` (Buy-now / Commerce / Key CTA)
-- **Deep Cobalt**: `#0457cb` (Pressed / Hover state)
-- **Soft Cobalt 15%**: `rgba(0, 100, 224, 0.15)`
-- **Facebook Blue**: `#1876f2` (Input focus ring, active controls)
-- **Meta Link Blue**: `#385898`
-- **Oculus Purple**: `#a121ce`
+## Type and controls
 
-### Surfaces & Dark Canvas
+- Inter for interface text; system monospace for pairing codes, identifiers, and commands. Use tabular digits for counts and codes.
+- Use the fluid `text-page` and `text-display` roles for page titles and connection prompts, respectively. Body text uses natural spacing. Keep labels in sentence case and phone fields at 16 px on small screens.
+- Controls use a 10 px radius and panels an 18 px radius. Reserve pill shapes for statuses, badges, and switches. Reserve shadows for overlays.
 
-- **Page Background (Canvas Dark)**: `#0a0d10` (Meta dark mode deep charcoal ink, NOT pure pitch black)
-- **Surface / Card Background**: `#14181d` (Elevated dark card surface)
-- **Surface Raised / Header / Nav**: `#1a1f26` (Higher contrast raised panel)
-- **Surface Soft / Input**: `#181d24`
-- **Hairline / Border**: `#242c36` (Hairline soft separator)
-- **Hairline Strong / Input Border**: `#303945`
+## Workspace
 
-### Surfaces (Light Reference)
-
-- **Canvas White**: `#ffffff`
-- **Soft Cloud**: `#f1f4f7`
-- **Hairline Gray**: `#ced0d4`
-- **Hairline Soft**: `#dee3e9`
-
-### Typography & Ink Hierarchy
-
-- **Deep Ink (Headlines / Display)**: `#f7f9fa` (Dark mode primary text, stark and crisp)
-- **Ink (Body Text)**: `#e4e7eb` (Dark mode readable body copy)
-- **Charcoal (Tertiary Text)**: `#9aa8b6` (Muted labels, secondary descriptions)
-- **Steel (Captions)**: `#788696` (Microcopy, timestamps, hints)
-- **Stone (Disabled)**: `#515b67` (Disabled elements)
-
-### Semantic Status
-
-- **Success**: `#31a24c`
-- **Attention / Warning**: `#f2a918` / `#f7b928`
-- **Critical / Destructive**: `#e41e3f` / `#f0284a`
-
----
-
-## 2. Typography Scale
-
-- **Font Family**: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif
-- **Code / Mono**: "SF Mono", "IBM Plex Mono", Menlo, Consolas, monospace
-- **Letter Spacing**:
-  - Headings: `-0.02em` to `-0.01em` (Tight, confident wordmark feel)
-  - Body copy: `-0.16px` (`-0.01em`)
-  - Captions / Meta pills: `0.02em`
-- **Heading Styles**: `font-weight: 600` or `700`, line-height `1.2`–`1.3`.
-
----
-
-## 3. Component & Geometry Rules
-
-- **Buttons**:
-  - `button-buy-cta` / `primary`: Full pill (`rounded-full`), `#0064e0` background, `#ffffff` text, hover `#0457cb`, active scale `0.98`.
-  - `button-secondary` / `marketing`: Full pill (`rounded-full`), border `2px solid currentColor` or subtle outline.
-  - Ghost & Icon buttons: `rounded-full`.
-- **Badges**:
-  - Pill geometry (`rounded-full`), `px-2.5 py-0.5`, font-size 11px / 10px font-medium.
-- **Cards & Panels**:
-  - `rounded-2xl` (16px) or `rounded-3xl` (24px) for feature containers.
-  - Border: 1px solid `var(--border)`.
-  - Background: `var(--card)`.
-- **Forms & Inputs**:
-  - Height 40px/44px, `rounded-xl` (12px), background `var(--input-bg)`.
-  - Focus state: `2px solid #1876f2` (Facebook Blue ring) with zero offset.
+- Keep the operation in the main column and reference information in a narrower column. On small screens, show the operation first and expose all sections through one native picker.
+- Show the current connection state once. Pairing is the primary action while linking. Show the secondary save action alongside access rules only when there are unsaved changes.

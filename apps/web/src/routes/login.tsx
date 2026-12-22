@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { loginFn } from "../lib/server-api";
 
 export const Route = createFileRoute("/login")({
@@ -41,50 +42,72 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-4">
-      <div className="border-border bg-card w-full max-w-sm rounded-2xl border p-6 shadow-xl">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="bg-primary text-primary-foreground mb-3 flex h-11 w-11 items-center justify-center rounded-xl shadow-sm">
-            <LockKey className="h-5 w-5" weight="fill" />
-          </div>
-          <h1 className="text-foreground text-base font-semibold tracking-tight">
-            Kynos Console
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="h-full w-full overflow-y-auto overscroll-contain"
+    >
+      <div className="mx-auto grid min-h-full w-full max-w-6xl content-center items-center gap-8 px-4 py-8 sm:px-8 md:grid-cols-[1.1fr_0.9fr] md:gap-14 lg:px-12">
+        <div className="max-w-xl">
+          <p className="text-accent-foreground mb-3 text-sm font-semibold">
+            Kynos operations
+          </p>
+          <h1 className="text-display font-semibold">
+            Manage your WhatsApp bot
           </h1>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Restricted access. Enter admin password.
+          <p className="text-muted-foreground mt-4 max-w-[46ch] text-base">
+            Link an account, manage access, and inspect how the agent responds.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+        <form
+          onSubmit={handleSubmit}
+          className="console-panel space-y-5 p-5 sm:p-8"
+          aria-labelledby="sign-in-heading"
+        >
+          <div className="space-y-2">
+            <span className="rounded-control bg-accent text-accent-foreground flex size-10 items-center justify-center">
+              <LockKey className="size-5" aria-hidden="true" />
+            </span>
+            <h2 id="sign-in-heading" className="text-xl font-semibold">
+              Admin sign-in
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Enter the password for this Kynos instance.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Admin password</Label>
             <Input
-              autoFocus
               id="password"
               name="password"
               type="password"
-              placeholder="Admin Password"
+              autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="font-mono text-xs"
+              aria-describedby={error ? "sign-in-error" : undefined}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
             />
           </div>
 
           {error && (
-            <div className="border-destructive/30 bg-destructive/15 text-destructive rounded-xl border px-3 py-2 font-mono text-xs">
+            <div
+              id="sign-in-error"
+              role="alert"
+              className="rounded-control bg-destructive/10 px-3 py-2 text-sm text-[var(--danger-ink)]"
+            >
               {error}
             </div>
           )}
 
-          <Button
-            type="submit"
-            disabled={loading}
-            className="w-full gap-2 text-xs"
-          >
+          <Button type="submit" disabled={loading} className="w-full">
             <SignIn className="h-4 w-4" />
-            {loading ? "Verifying..." : "Sign In"}
+            {loading ? "Signing in…" : "Sign in"}
           </Button>
         </form>
       </div>
-    </div>
+    </main>
   );
 };

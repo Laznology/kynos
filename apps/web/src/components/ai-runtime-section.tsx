@@ -260,10 +260,13 @@ const ModelBrowser = ({
             ))}
           </div>
 
-          <div className="max-h-72 overflow-y-auto p-1.5" ref={listRef}>
+          <div
+            className="max-h-72 overflow-y-auto overscroll-contain p-1.5"
+            ref={listRef}
+          >
             {isFetching && (
               <div className="text-muted-foreground flex items-center gap-2.5 px-4 py-8 font-mono text-xs">
-                <ArrowsClockwise className="text-primary h-4 w-4 animate-spin" />
+                <ArrowsClockwise className="text-accent-foreground h-4 w-4 animate-spin" />
                 syncing model catalog...
               </div>
             )}
@@ -291,7 +294,7 @@ const ModelBrowser = ({
                     const isActive = active?.id === m.id;
                     const getItemStyle = () => {
                       if (isSelected) {
-                        return "bg-primary/10 text-primary font-medium";
+                        return "bg-accent text-accent-foreground font-medium";
                       }
                       if (isActive) {
                         return "bg-secondary text-foreground";
@@ -314,7 +317,7 @@ const ModelBrowser = ({
                           </span>
                         ) : null}
                         {isSelected && (
-                          <Check className="text-primary h-4 w-4 shrink-0" />
+                          <Check className="text-accent-foreground h-4 w-4 shrink-0" />
                         )}
                       </button>
                     );
@@ -353,7 +356,7 @@ const Segmented = <T extends string>({
   <div className="flex flex-wrap gap-1.5">
     {options.map((o) => (
       <button
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
           o.value === value
             ? "bg-primary text-primary-foreground shadow-sm"
             : "border-border bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground border"
@@ -396,9 +399,9 @@ export const AiRuntimeSection = ({
     <Card>
       <CardHeader className="border-border flex-row items-center justify-between border-b px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <Sparkle className="text-primary h-4 w-4" />
+          <Sparkle className="text-accent-foreground h-4 w-4" />
           <div>
-            <h2 className="text-foreground text-sm font-semibold tracking-tight">
+            <h2 className="text-foreground text-base font-semibold">
               Model & Routing
             </h2>
             <p className="text-muted-foreground mt-0.5 text-xs">
@@ -436,9 +439,9 @@ export const AiRuntimeSection = ({
               const isSelected = settings.ai_model === preset.model;
               return (
                 <button
-                  className={`flex flex-col rounded-xl border p-3 text-left transition-all ${
+                  className={`rounded-control flex flex-col border p-3 text-start transition-colors ${
                     isSelected
-                      ? "border-primary bg-primary/10 text-primary shadow-sm"
+                      ? "border-primary bg-accent text-accent-foreground shadow-sm"
                       : "border-border bg-card hover:border-primary/40 hover:bg-secondary/40"
                   }`}
                   key={preset.id}
@@ -462,8 +465,8 @@ export const AiRuntimeSection = ({
     <Card>
       <CardHeader className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <SlidersHorizontal className="text-primary h-4 w-4" />
-          <h2 className="text-foreground text-sm font-semibold tracking-tight">
+          <SlidersHorizontal className="text-accent-foreground h-4 w-4" />
+          <h2 className="text-foreground text-base font-semibold">
             Endpoint & Parameters
           </h2>
         </div>

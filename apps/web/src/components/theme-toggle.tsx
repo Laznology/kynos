@@ -78,7 +78,7 @@ export const ThemeToggle = () => {
       onClick={toggleMode}
       aria-label={label}
       title={label}
-      className="border-border bg-background/60 text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-9 min-w-9 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      className="border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring rounded-control flex size-10 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >
       {mode === "auto" && <Monitor aria-hidden="true" className="h-4 w-4" />}
       {mode === "dark" && <Moon aria-hidden="true" className="h-4 w-4" />}

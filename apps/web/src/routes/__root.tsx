@@ -11,6 +11,9 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => (
       <HeadContent />
     </head>
     <body className="bg-background text-foreground selection:bg-primary flex h-dvh flex-col overflow-hidden antialiased selection:text-white">
+      <a className="dashboard-skip" href="#main-content">
+        Skip to content
+      </a>
       <Header />
       <div className="flex min-h-0 flex-1 overflow-hidden">{children}</div>
       <Footer />
@@ -30,7 +33,7 @@ export const Route = createRootRoute({
         rel: "preconnect",
       },
       {
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap",
         rel: "stylesheet",
       },
     ],
