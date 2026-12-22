@@ -4,7 +4,6 @@ import path from "node:path";
 import type { Boom } from "@hapi/boom";
 import {
   addAuditLog,
-  getBotState,
   getDueReminders,
   getSettings,
   markReminderSent,
@@ -13,6 +12,7 @@ import {
 import type { AppSettings, BotStatus } from "@kynos/shared";
 import {
   makeWASocket,
+  Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
@@ -449,6 +449,7 @@ export class KynosWhatsAppBot {
   }
 
   private transition(status: BotStatus, phone: string | null = null, code: string | null = null): void {
+    if (this.phase !== status) addAuditLog("info", "bot", `WhatsApp: ${this.phase} to ${status}`);
     this.phase = status;
     updateBotState({ status, phone_number: phone, pairing_code: code,
       ...(status === "connected" ? { last_connected: Date.now() } : {}) });
@@ -475,10 +476,10 @@ export class KynosWhatsAppBot {
     return true;
   }
 
-  private async connect(phone?: string): Promise<void> {
+  private async connect(pairPhone?: string): Promise<void> {
     const generation = this.generation;
     const current = () => generation === this.generation;
-    let pairPhone = phone;
+    this.transition("connecting", pairPhone ?? null);
     const expire = () => {
       if (!current()) return;
       this.retire();
@@ -494,18 +495,13 @@ export class KynosWhatsAppBot {
       const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
       if (!current()) return;
       if (!state.creds.account && !pairPhone) {
-        const saved = getBotState();
-        pairPhone = saved.status === "pairing_ready" ? (saved.phone_number ?? undefined) : undefined;
-        if (!pairPhone) {
-          this.transition("awaiting_phone", saved.phone_number);
-          return;
-        }
+        this.transition("awaiting_phone");
+        return;
       }
-      this.transition("connecting", pairPhone ?? null);
       if (pairPhone) this.timer = setTimeout(expire, 30_000);
       const { version } = await fetchLatestBaileysVersion();
       if (!current()) return;
-      const sock = makeWASocket({ auth: state, browser: ["Kynos Bot", "Chrome", "1.0.0"],
+      const sock = makeWASocket({ auth: state, browser: Browsers.macOS("Chrome"),
         generateHighQualityLinkPreview: false, logger, version });
       this.sock = sock;
       sock.ev.on("creds.update", () => {
@@ -801,12 +797,7 @@ export class KynosWhatsAppBot {
 
   stop(): void {
     this.retire();
-    const saved = getBotState();
-    this.transition(
-      saved.status === "pairing_ready" ? "pairing_ready" : "disconnected",
-      saved.phone_number,
-      saved.pairing_code
-    );
+    this.transition("disconnected");
     addAuditLog("info", "bot", "WhatsApp bot daemon stopped");
   }
 }
